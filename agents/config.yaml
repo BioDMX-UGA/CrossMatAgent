@@ -1,0 +1,38 @@
+# agent design 
+
+Class: Parse(Action)
+  - Parse 
+
+SuperVisor(Role):
+  - Activate: 
+
+Manager(Role):
+  - Activate: True
+  - Actions: ['Manage the Job','Parse']
+  - Watch: ['Env']
+
+
+Painter(Role):
+  - Activate: True
+  - Actions: ['']
+  - Watch: ['Env','Manager']
+
+PiecePainter(Role):
+  - Activate: False
+
+Architecturer(Role):
+  - Activate: False
+
+Describer(Role):
+  - Activate: True
+  - Actions: ['Describe']
+  - Watch: ['Painter']
+
+
+Refiner(Role):
+  - Activate: True
+  - Actions: ['Refine']
+
+
+Detector(Role):
+  - Activate: False
