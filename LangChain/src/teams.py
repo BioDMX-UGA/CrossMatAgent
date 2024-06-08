@@ -6,6 +6,8 @@ import operator
 from pathlib import Path
 
 
+# the team
+# Supervisor: based on all the messages, decide whether the job is finished or not
 
 
 class Team_State(TypedDict):
@@ -17,8 +19,25 @@ class Team_State(TypedDict):
     
 # define members of the team
 llm = ChatOpenAI(model="gpt-4o")
+
+# define Describer
+Describer_system_prompt = '''Given an image. Analyze the patterns inside.
+    1. Describe the pattern in a general way.
+    2. Describe the pattern as detail as possible from the perspective of structure. If repeat units appears in the pattern, describe the repeat unit.
+    3. Analysis the pattern in a perspective of geometry, seperate the pattern into different geometric parts. If repeat units appears in the pattern, describe the repeat unit.
+    4. Based on the geometric analysis, describe the morphological transformation under tension and compression.
+    '''
+# describer output parser and formatter
+# Define your desired data structure.
+class Description(BaseModel):
+    General_Description: str
+    Structure_Analysis: str
+    Geometry_Analysis: str
+    Morphological_Transformation: str
+
+
 # define Architect
-Architect = create_agent(llm = llm, 
+Architect_system_prompt = "You are an architect. Given the following user request, respond with the worker to act next. Each worker will perform a task and respond with their results and status. When finished, respond with FINISH."
                          
 
 
