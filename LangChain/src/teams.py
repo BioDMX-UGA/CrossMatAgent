@@ -34,6 +34,11 @@ class Description(BaseModel):
     Structure_Analysis: str
     Geometry_Analysis: str
     Morphological_Transformation: str
+    
+create_describer = create_agent(llm = llm, 
+                                system_prompt = Describer_system_prompt, 
+                                output_parser = lambda x: Description(**x), 
+                                output_formatter = lambda x: x.dict())
 
 
 # define Architect

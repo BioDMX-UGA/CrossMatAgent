@@ -16,6 +16,7 @@ from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
 from langchain_core.messages import HumanMessage, ChatPromptTemplate, MessagesPlaceholder
 from langchain_openai import ChatOpenAI
+from langchain_core.pydantic_v1 import BaseModel
 
 from langgraph.graph import END, StateGraph
 
@@ -24,6 +25,8 @@ def create_agent(
     llm: ChatOpenAI,
     tools: list,
     system_prompt: str,
+    input_structure :BaseModel = None,
+    output_parser: Callable[[Any], Any] = None,
 ) -> str:
     """Create a function-calling agent and add it to the graph."""
     system_prompt += "\nWork autonomously according to your specialty, using the tools available to you."
@@ -40,6 +43,8 @@ def create_agent(
             MessagesPlaceholder(variable_name="agent_scratchpad"),
         ]
     )
+    if input_structure is not None:
+        
     agent = create_openai_functions_agent(llm, tools, prompt)
     executor = AgentExecutor(agent=agent, tools=tools)
     return executor
