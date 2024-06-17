@@ -62,7 +62,7 @@ def create_agent_without_tools(llm: ChatOpenAI,
                 system_prompt,
             ),
             MessagesPlaceholder(variable_name="messages"),
-            MessagesPlaceholder(variable_name="name"),
+            # MessagesPlaceholder(variable_name="name"),
         ]
     )
     for message in Add_message:
