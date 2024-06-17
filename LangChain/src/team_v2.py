@@ -18,7 +18,7 @@ import functools
 
 
 class State(BaseModel):
-    message: str
+    message: List[BaseMessage] # why need to be list of BaseMessage -> see the message place holder then you will know
     name: str
     send_to: Optional[str] = None
 
@@ -33,7 +33,8 @@ class Env(BaseModel):
             self.team_state = 0
         return self.team_state
     def __call__(self, msg:State):
-        msg = State(**msg)
+        # print(msg)
+        # msg = State(msg)
         self.messages.append(msg)
         # if the message is huamn message
         if msg.name == 'Human':
@@ -41,8 +42,8 @@ class Env(BaseModel):
             return msg
         self._next_state()
         msg.send_to = self.team_members[self.team_state]
+        print(msg.send_to)
         return msg
-    
     
     
 
@@ -93,7 +94,7 @@ def describer_agent(state):
     # result = parser.parse(result)
     result = result.dict()
     # print(result)
-    return {"messages": [AIMessage(content=str(result))], 'name':[name]}
+    return {"message": [AIMessage(content=str(result))], 'name':name}
 
 
 
@@ -108,7 +109,7 @@ def architect_agent(state):
     agent = architect
     result = agent.invoke(state)
     # print(result.schema())
-    return {"messages": [result], 'name':[name]} # here use result.content to get the content of the message
+    return {"message": [result], 'name':name} # here use result.content to get the content of the message
 
 
 Builder_system_prompt = "You are professional in prompt engineering, you can write prompt based for Dalle to generate images. Which is tailored to create distinct strcuture of 2D patterns that showcase clear mathematical or structural designs, with an added emphasis on maintaining connectivity in the patterns. It specializes in producing patterns that are strictly two-dimensional and ensures that each design maintains continuous connectivity, important for applications like tiling and tessellation. This GPT analyzes key geometric and mathematical elements from a provided image or concept and then generates a new pattern, ensuring it has clean shapes, sharp contrast, and maintains connectivity throughout the design. The patterns resemble scientific diagrams or theoretical models, exclusively in 2D, and are ideal for replication where continuous connectivity is essential. This GPT excels in producing patterns that are intricate, mathematically inspired, visually striking, clearly defined, and consistently interconnected. Use black as solid color and white as background color.\nThe prompt should no more than 900 tokens. The view angle is 2D, no 3D simulation or effect.\n Then draw the pattern based on the prompt. Also give the revised prompt from Dalle.\n Output format \n ## Image \n ![image](url) \n ## Revised Prompt \n revised prompt"
@@ -165,7 +166,7 @@ def builder_agent(state):
     agent = builder
     result = agent.invoke(state)
     # print(result)
-    return {"messages": [result], 'name':[name]} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
+    return {"message": [result], 'name':name} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
 
 
 
