@@ -18,7 +18,7 @@ import functools
 
 
 class State(BaseModel):
-    message: List[BaseMessage] # why need to be list of BaseMessage -> see the message place holder then you will know
+    message: Sequence[BaseMessage] # why need to be list of BaseMessage -> see the message place holder then you will know
     name: str
     send_to: Optional[str] = None
 
@@ -26,7 +26,7 @@ class Env(BaseModel):
     messages: List[State] = []
     team_members: List[str]
     team_state: int = 0
-    
+
     def _next_state(self):
         self.team_state += 1
         if self.team_state >= len(self.team_members):
@@ -40,15 +40,15 @@ class Env(BaseModel):
         if msg.name == 'Human':
             self.team_state = self.team_members.index(msg.send_to)
             return msg
-        self._next_state()
         msg.send_to = self.team_members[self.team_state]
-        print(msg.send_to)
+        self._next_state()
+        # print(msg.send_to)
         return msg
     
     
 
 def create_team_supervisor(members):
-    team_members = members
+    team_members = members + ["END"]
     team_state = 0
     env = Env(messages = [], team_members = team_members, team_state = team_state)
     return env 
@@ -86,16 +86,14 @@ describer = create_agent_without_tools(llm = llm_describer.with_structured_outpu
 
 
 def describer_agent(state):
+    
     name = 'Describer'
     agent = describer#|parser
-    # message = state['messages'][-1]
-    # print(message)
-    result = agent.invoke(state)
-    # result = parser.parse(result)
-    result = result.dict()
+    message = state.message
+    # print("In Describer")
+    result = agent.invoke(message)
     # print(result)
-    return {"message": [AIMessage(content=str(result))], 'name':name}
-
+    return {"message": [AIMessage(content=str(result),name=name)], 'name':name} # this have strucutred output, so the content of the message is the result of the agent
 
 
 # define Architect
@@ -107,9 +105,10 @@ architect = create_agent_without_tools(llm = llm_architect,
 def architect_agent(state):
     name = 'Architect'
     agent = architect
-    result = agent.invoke(state)
+    result = agent.invoke(state.message)
     # print(result.schema())
-    return {"message": [result], 'name':name} # here use result.content to get the content of the message
+    print(result.content)
+    return {"message": [AIMessage(content=str(result.content),name=name)], 'name':name} # here use result.content to get the content of the message
 
 
 Builder_system_prompt = "You are professional in prompt engineering, you can write prompt based for Dalle to generate images. Which is tailored to create distinct strcuture of 2D patterns that showcase clear mathematical or structural designs, with an added emphasis on maintaining connectivity in the patterns. It specializes in producing patterns that are strictly two-dimensional and ensures that each design maintains continuous connectivity, important for applications like tiling and tessellation. This GPT analyzes key geometric and mathematical elements from a provided image or concept and then generates a new pattern, ensuring it has clean shapes, sharp contrast, and maintains connectivity throughout the design. The patterns resemble scientific diagrams or theoretical models, exclusively in 2D, and are ideal for replication where continuous connectivity is essential. This GPT excels in producing patterns that are intricate, mathematically inspired, visually striking, clearly defined, and consistently interconnected. Use black as solid color and white as background color.\nThe prompt should no more than 900 tokens. The view angle is 2D, no 3D simulation or effect.\n Then draw the pattern based on the prompt. Also give the revised prompt from Dalle.\n Output format \n ## Image \n ![image](url) \n ## Revised Prompt \n revised prompt"
@@ -143,6 +142,7 @@ def dallewraper(prompt:str,model:str = 'dall-e-3',size:str = '1024x1024',respons
         n:int
         response_format:str = "url"
     }'''
+    print("Calling Dalle")
     client = openai.Client(api_key=os.getenv('OPENAI_API_KEY'))
     message = ImageDesc(prompt=prompt,model=model,size=size,n=n,response_format=response_format)
     # print(message)
@@ -157,16 +157,29 @@ def dallewraper(prompt:str,model:str = 'dall-e-3',size:str = '1024x1024',respons
 
 llm_dalle = ChatOpenAI(model="gpt-4o")
 # llm_dalle = llm_dalle.with_structured_output(ImageResponse)
+# llm_dalle = llm_dalle.bind_tools([dallewraper])
 builder = create_agent(llm = llm_dalle,
                             system_prompt = Builder_system_prompt,
                             tools=[dallewraper])
- 
+# builder = create_agent_without_tools(llm = llm_dalle,
+#                             system_prompt = Builder_system_prompt)  
+
+from re import search 
 def builder_agent(state):
     name = 'Builder'
     agent = builder
-    result = agent.invoke(state)
-    # print(result)
-    return {"message": [result], 'name':name} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
+    # print(state.message)
+    result = agent.invoke({"message":state.message})
+    def parser_result(result):
+        url_pattern = r'(https?://\S+)'
+        url = search(url_pattern, result)
+        # print(url.group(0))
+        revised_prompt = search(r'## Revised Prompt\n(.*)', result)
+        # print(revised_prompt.group(1))
+        
+        return url.group(0)[:-1], revised_prompt.group(1)
+    url,revised  = parser_result(result['output'])
+    return {"message": [AIMessage(content=url,additional_kwargs={'revised_prompt':revised},name=name)], 'name':name} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
 
 
 
@@ -174,6 +187,13 @@ def builder_agent(state):
 # supervisor = create_team_supervisor(llm = super_visor_llm, 
 #                                     system_prompt = "You are a supervisor tasked with managing a conversation between the following workers: {team_members}. Given the following user request, respond with the worker to act next. Each worker will perform a task and respond with their results and status. When finished, respond with FINISH.", 
 #                                     members = ["DocWriter", "NoteTaker", "ChartGenerator"])
+
+# define reviewer
+Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process '''
+llm_reviewer = ChatOpenAI(model="gpt-4o")
+reviewer = create_team_supervisor(llm = llm_reviewer,
+                                    system_prompt = Reviewer_system_prompt,
+                                    members = ["Describer", "Architect", "Builder"])
 
 
 
@@ -211,15 +231,8 @@ def workflow():
                                         "END": END
                                 }
                                 )
-    
-    
-    
-    
-    
-    return workflow
+    return workflow, supervisor
 
-
-    
 
 
 

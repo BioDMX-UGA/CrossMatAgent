@@ -37,7 +37,7 @@ def create_agent(llm: ChatOpenAI,
                 "system",
                 system_prompt,
             ),
-            MessagesPlaceholder(variable_name="messages"),
+            MessagesPlaceholder(variable_name="message"),
             MessagesPlaceholder(variable_name="agent_scratchpad"),
         ]
     )
@@ -61,7 +61,7 @@ def create_agent_without_tools(llm: ChatOpenAI,
                 "system",
                 system_prompt,
             ),
-            MessagesPlaceholder(variable_name="messages"),
+            MessagesPlaceholder(variable_name="message"),
             # MessagesPlaceholder(variable_name="name"),
         ]
     )
