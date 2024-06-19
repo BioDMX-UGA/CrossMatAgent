@@ -80,7 +80,7 @@ def create_team_supervisor(llm: ChatOpenAI, system_prompt, members) -> str:
     options = ["FINISH"] + members
     function_def = {
         "name": "route",
-        "description": "Select the next role.",
+        "description": "Select the next role & the message to send to the next role.",
         "parameters": {
             "title": "routeSchema",
             "type": "object",
@@ -91,8 +91,13 @@ def create_team_supervisor(llm: ChatOpenAI, system_prompt, members) -> str:
                         {"enum": options},
                     ],
                 },
+                # give the input message to the next agent
+                "message": {
+                    "title": "Message",
+                    "type": "string",
+                },
             },
-            "required": ["next"],
+            "required": ["next", "message"],
         },
     }
     prompt = ChatPromptTemplate.from_messages(
@@ -113,8 +118,18 @@ def create_team_supervisor(llm: ChatOpenAI, system_prompt, members) -> str:
     )
     
     
-    
-    
+
+# test the agent
+if __name__ == "__main__":
+    # test the create_agent function
+    from langchain_openai import ChatOpenAI
+    llm = ChatOpenAI(model="gpt-4o")
+    members = ["agent1", "agent2", "agent3"]
+    system_prompt = "This is a test system prompt."
+    agent = create_team_supervisor(llm, system_prompt, members)
+    # print(agent)
+    resp = agent.invoke([HumanMessage(content="This is a test message. return finish.")])    
+    print(resp["next"])
 
 __all__ = ["create_agent", "create_team_supervisor", "create_agent_without_tools"]
     

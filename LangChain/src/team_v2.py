@@ -39,15 +39,20 @@ class Env(BaseModel):
         # if the message is huamn message
         if msg.name == 'Human':
             self.team_state = self.team_members.index(msg.send_to)
+            print(msg.send_to)
             return msg
-        msg.send_to = self.team_members[self.team_state]
-        self._next_state()
-        # print(msg.send_to)
-        return msg
+        if msg.send_to != None:
+            self.team_state = self.team_members.index(msg.send_to)
+            # print(msg.send_to)
+            return msg
+        else:
+            msg.send_to = self.team_members[self.team_state]
+            self._next_state()
+            return msg
     
     
 
-def create_team_supervisor(members):
+def create_team_env(members):
     team_members = members + ["END"]
     team_state = 0
     env = Env(messages = [], team_members = team_members, team_state = team_state)
@@ -179,8 +184,14 @@ def builder_agent(state):
         
         return url.group(0)[:-1], revised_prompt.group(1)
     url,revised  = parser_result(result['output'])
-    return {"message": [AIMessage(content=url,additional_kwargs={'revised_prompt':revised},name=name)], 'name':name} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
-
+    return {"message": [AIMessage(content=[
+                                {
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": f"{url}",
+                                },
+                                }],
+                                additional_kwargs={'revised_prompt':revised},name=name)], 'name':name} # when calling tools, the calling res will go back to the agent, so the content of the message is the result of the tool
 
 
 # super_visor_llm = ChatOpenAI(model="gpt-4o")
@@ -189,11 +200,12 @@ def builder_agent(state):
 #                                     members = ["DocWriter", "NoteTaker", "ChartGenerator"])
 
 # define reviewer
-Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process '''
+Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process, you should check the description and the architecture, and review the pattern generated. You should check whether the pattern generated is consistent with the description and the architecture. If the pattern is not consistent with the description and the architecture, you should give feedback on how to improve the pattern. If the pattern is consistent with the description and the architecture, you should give feedback on the pattern, whether the pattern is good or not, and give suggestions on how to improve the pattern. You should also give feedback on the description and the architecture, whether the description and the architecture are good or not, and give suggestions on how to improve the description and the architecture. You should also give feedback on the whole process, whether the whole process is good or not, and give suggestions on how to improve the whole process.'''
 llm_reviewer = ChatOpenAI(model="gpt-4o")
 reviewer = create_team_supervisor(llm = llm_reviewer,
                                     system_prompt = Reviewer_system_prompt,
                                     members = ["Describer", "Architect", "Builder"])
+
 
 
 
@@ -209,7 +221,7 @@ def workflow():
     workflow.add_node("Builder", builder_agent)
     team_members = ["Describer", "Architect", "Builder"]
     # team_state = 0
-    supervisor = create_team_supervisor(team_members)
+    supervisor = create_team_env(team_members)
     workflow.add_node("Supervisor", supervisor)
     workflow.set_entry_point("Supervisor")
 
@@ -232,7 +244,6 @@ def workflow():
                                 }
                                 )
     return workflow, supervisor
-
 
 
 
