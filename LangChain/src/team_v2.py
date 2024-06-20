@@ -42,14 +42,17 @@ class Env(BaseModel):
             print(msg.send_to)
             return msg
         if msg.send_to != None:
+            if msg.send_to == "END":
+                msg = State(message = self.messages, name = "Supervisor", send_to = "END")
             self.team_state = self.team_members.index(msg.send_to)
             # print(msg.send_to)
             return msg
         else:
             msg.send_to = self.team_members[self.team_state]
+            if self.team_state == len(self.team_members) - 1:
+                msg = State(message = self.messages, name = "Supervisor", send_to = "END")
             self._next_state()
             return msg
-    
     
 
 def create_team_env(members):
@@ -200,13 +203,16 @@ def builder_agent(state):
 #                                     members = ["DocWriter", "NoteTaker", "ChartGenerator"])
 
 # define reviewer
-Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process, you should check the description and the architecture, and review the pattern generated. You should check whether the pattern generated is consistent with the description and the architecture. If the pattern is not consistent with the description and the architecture, you should give feedback on how to improve the pattern. If the pattern is consistent with the description and the architecture, you should give feedback on the pattern, whether the pattern is good or not, and give suggestions on how to improve the pattern. You should also give feedback on the description and the architecture, whether the description and the architecture are good or not, and give suggestions on how to improve the description and the architecture. You should also give feedback on the whole process, whether the whole process is good or not, and give suggestions on how to improve the whole process.'''
+Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process, and the input pattern from human, you should check the description and the architecture, and review the pattern generated. You should check whether the pattern generated is consistence of description, architecture text and generated image. If there is any inconsistency, you should point out the inconsistency and give the suggestion to improve the pattern. If the pattern is consistent, you should give a positive feedback. If the pattern is not consistent, you should give a negative feedback. You should give the feedback in a professional way. '''
 llm_reviewer = ChatOpenAI(model="gpt-4o")
 reviewer = create_team_supervisor(llm = llm_reviewer,
                                     system_prompt = Reviewer_system_prompt,
                                     members = ["Describer", "Architect", "Builder"])
-
-
+def reviewer_agent(state):
+    name = 'Reviewer'
+    agent = reviewer
+    result = agent.invoke(state.message)
+    return {"message": [AIMessage(content=str(result),name=name)], 'name':name}
 
 
 # start define the team
