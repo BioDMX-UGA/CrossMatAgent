@@ -49,14 +49,14 @@ def create_agent(llm: ChatOpenAI,
 
 def create_agent_without_tools(llm: ChatOpenAI, 
                  system_prompt: str,
+                 user_prompt: str= None,
                  Add_message: list[MessagesPlaceholder]=[]
                     ) -> Callable[[BaseModel], dict]:
     """Create a function-calling agent and add it to the graph."""
     system_prompt += "\nWork autonomously according to your specialty, using the tools available to you."
     " Do not ask for clarification."
     " Your other team members (and other teams) will collaborate with you with their own specialties."
-    prompt = ChatPromptTemplate.from_messages(
-        [
+    msgs = [
             (
                 "system",
                 system_prompt,
@@ -64,6 +64,10 @@ def create_agent_without_tools(llm: ChatOpenAI,
             MessagesPlaceholder(variable_name="message"),
             # MessagesPlaceholder(variable_name="name"),
         ]
+    if user_prompt:
+        msgs.insert(1, ("user", user_prompt))
+    prompt = ChatPromptTemplate.from_messages(
+        msgs
     )
     for message in Add_message:
         prompt.add_message(message) 
@@ -106,7 +110,7 @@ def create_team_supervisor(llm: ChatOpenAI, system_prompt, members) -> str:
             MessagesPlaceholder(variable_name="messages"),
             (
                 "system",
-                "Given the conversation above, who should act next?"
+                "Given the given overviews, which team member should we send to and the message to send?"
                 " Or should we FINISH? Select one of: {options}",
             ),
         ]
