@@ -42,10 +42,7 @@ class Env(BaseModel):
             self.team_state = 0
             return_msg.send_to = self.team_members[self.team_state]
             self._next_state()
-            
-        if msg.send_to != None:
-            if msg.send_to == "END":
-                msg = State(message = self.messages, name = "Supervisor", send_to = "END")
+        elif msg.send_to != None:
             self.team_state = self.team_members.index(msg.send_to)
             return_msg.send_to = self.team_members[self.team_state]
             self._next_state()
@@ -54,12 +51,16 @@ class Env(BaseModel):
             self._next_state()
         if return_msg.send_to == "END":
             return_msg.message = [x.message[0] for x in self.messages]
-
+            # print("*"*20)
+            # for x in return_msg.message:
+            #     print(x)
+            # print("*"*20)
+        # the kill switch
         if len(self.messages) > 15:
             return_msg.message = [HumanMessage(content="The team has reached the maximum number of messages. Go FINISH.")]
         print(return_msg.name, return_msg.send_to,len(self.messages),len(return_msg.message),'State: ',self.team_state)
         return dict(return_msg)
-    
+        
     
 
 def create_team_env(members):
@@ -238,19 +239,6 @@ def review_agent(state):
 
     return {"message": need_message, 'name':name, 'send_to': next_agent}
     # this have strucutred output, so the content of the message is the result of the agent
-
-
-
-Reviewer_system_prompt = '''You are a reviewer. Based on the description of the pattern, the structure of the pattern and the pattern generated, review the pattern. You will review the whole process, and the input pattern from human, you should check the description and the architecture, and review the pattern generated. You should check whether the pattern generated is consistence of description, architecture text and generated image. If there is any inconsistency, you should point out the inconsistency and give the suggestion to improve the pattern. If the pattern is consistent, you should give a positive feedback. If the pattern is not consistent, you should give a negative feedback. You should give the feedback in a professional way. '''
-llm_reviewer = ChatOpenAI(model="gpt-4o")
-reviewer = create_team_supervisor(llm = llm_reviewer,
-                                    system_prompt = Reviewer_system_prompt,
-                                    members = ["Describer", "Architect", "Builder"])
-def reviewer_agent(state):
-    name = 'Reviewer'
-    agent = reviewer
-    result = agent.invoke(state.message)
-    return {"message": [AIMessage(content=str(result),name=name)], 'name':name}
 
 
 # start define the team
