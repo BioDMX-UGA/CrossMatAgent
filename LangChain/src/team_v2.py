@@ -58,7 +58,7 @@ class Env(BaseModel):
         # the kill switch
         if len(self.messages) > 15:
             return_msg.message = [HumanMessage(content="The team has reached the maximum number of messages. Go FINISH.")]
-        print(return_msg.name, return_msg.send_to,len(self.messages),len(return_msg.message),'State: ',self.team_state)
+        # print(return_msg.name, return_msg.send_to,len(self.messages),len(return_msg.message),'State: ',self.team_state)
         return dict(return_msg)
         
     
@@ -233,7 +233,10 @@ def review_agent(state):
             'name':name, 'send_to': "FINISH"}
     name_list = [x.name for x in state.message]
     need_message = [msg for msg in state.message if msg.name == next_agent]
-    index = name_list.index(next_agent)
+    try:
+        index = name_list.index(next_agent)
+    except ValueError:
+        raise ValueError(f"Next agent {next_agent} not in the message list")
     need_message.insert(0, state.message[index-1])
     need_message.append(AIMessage(content=message,name=name))
 
