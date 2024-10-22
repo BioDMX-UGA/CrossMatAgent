@@ -21,7 +21,7 @@ clip_name = "zueskalare/clip-vit-large-patch14-TrainForMeta"
 
 acceleate_config = {
     "gradient_accumulation_steps": 10,
-    "mixed_precision": 'bf16',
+    "mixed_precision": 'fp16',
     "report_to": "wandb",
     "project_config": {
         "project": "diffusion",
@@ -38,8 +38,8 @@ accelerator = Accelerator(
 )
 
 accelerator.init_trackers(project_name="diffusion_project",config=acceleate_config)
-dtype = torch.bfloat16
-weight_type = torch.bfloat16
+dtype = torch.float16
+weight_type = torch.float16
 
 device = accelerator.device
 
@@ -72,12 +72,59 @@ stable_diffusion_pipeline = StableDiffusionXLPipeline(
 
 model_name = f"zueskalare/metamaterial_sdxl_{clip_name.split('/')[1]}-2"
 print('Pushing to hub')
-stable_diffusion_pipeline.push_to_hub(model_name)
-
+if accelerator.is_main_process:
+    stable_diffusion_pipeline.push_to_hub(model_name)
+accelerator.wait_for_everyone()
 
 diffusiondb = load_dataset(path="zueskalare/meta_pattern",split="train")   
 # diffusiondb = diffusiondb.select(range(100))
 print(diffusiondb)
+
+
+from torchvision.transforms import v2 as transforms
+import random 
+def augementation(batch,augenment= 5):
+    keys = list(batch.keys())
+    res = {dict_key:[] for dict_key in keys}
+    # print(res)
+    image_transform = transforms.Compose([
+    
+        transforms.RandomHorizontalFlip(),
+        transforms.RandomVerticalFlip(),
+        transforms.RandomResizedCrop(1024,scale=(0.5,1.0),ratio=(1.0,1.0)),
+    ])
+    for i in range(len(batch[keys[0]])):
+        input_image = batch["input_image"][i]
+        image = batch["image"][i]
+        prompt = batch["prompt"][i]
+        SDPrompt = batch["SDPrompt"][i]
+        
+        
+        
+        for j in range(augenment):
+            # random shuffle SDPromptlist
+            # random drop 1-3 phrases
+            SDPrompt_list = SDPrompt.split(",")
+            SDPrompt_list[0] = ' ' + SDPrompt_list[0]
+            
+            random.shuffle(SDPrompt_list)
+            drop_num = random.randint(1,3)
+            SDPrompt_list = SDPrompt_list[drop_num:]
+            SDPrompt_re = ','.join(SDPrompt_list).strip()
+            image_re = image_transform(image)
+            
+            res["input_image"].append(input_image)
+            res["image"].append(image_re)
+            res["prompt"].append(prompt)
+            res["SDPrompt"].append(SDPrompt_re)
+        # print(res)
+            
+    return res
+            
+            
+            
+    
+diffusiondb = diffusiondb.map(augementation,batched=True,batch_size=10)
 
 
 if accelerator.is_main_process:
@@ -111,7 +158,7 @@ import torch.utils
 from torchvision import transforms
 
 
-def compute_time_ids(original_size, crops_coords_top_left,  weight_dtype,resolution=1024,device='cuda'):
+def compute_time_ids(original_size, crops_coords_top_left,  weight_dtype,resolution=1024,device=device):
     # print(original_size, crops_coords_top_left)
     # Adapted from pipeline.StableDiffusionXLPipeline._get_add_time_ids
     target_size = (resolution, resolution)
@@ -123,7 +170,7 @@ def compute_time_ids(original_size, crops_coords_top_left,  weight_dtype,resolut
 
 def encode_promt(pipeline,data,data_col='text'):
     with torch.no_grad():
-        res = pipeline.encode_prompt(data[data_col],device='cuda')
+        res = pipeline.encode_prompt(data[data_col],device=device)
         prompt_embeds,negative_prompt_embeds,pooled_embeds,negative_pooled_embeds = res
     return {'prompt_embeds':prompt_embeds.to('cpu'),'pooled_embeds':pooled_embeds.to('cpu')}
 
@@ -189,11 +236,11 @@ del encode_prompt_fn,stable_diffusion_pipeline
 
 image_encode_data = diffusiondb.with_transform(functools.partial(preprocess_train,image_col=image_colunm,resolution=resolution))
 image_encode_fn = functools.partial(compute_vae_encodings,vae)
-
 image_encode_data = image_encode_data.map(image_encode_fn,batched=True,batch_size=4)
- 
+
 # clean 
 del image_encode_fn, vae
+
 
 # merge the data
 from datasets import concatenate_datasets
@@ -205,6 +252,7 @@ precompute_data = concatenate_datasets([text_embedding_data,image_encode_data],a
 # print(precompute_data[0]['model_input'])
 # find that the with transform is gone add again
 precompute_data = precompute_data.with_transform(functools.partial(preprocess_train,resolution=resolution))
+accelerator.wait_for_everyone()
 
 
 
@@ -220,8 +268,8 @@ def collate_fn(batch):
             'model_input':torch.stack([torch.tensor(x['model_input'])for x in batch])}
 
 
-data_loader = torch.utils.data.DataLoader(precompute_data, batch_size=4, collate_fn=collate_fn)
-next(iter(data_loader)).keys()
+data_loader = torch.utils.data.DataLoader(precompute_data, batch_size=2, collate_fn=collate_fn)
+# next(iter(data_loader)).keys();
 
 
 import gc
@@ -234,6 +282,9 @@ unet = UNet2DConditionModel.from_pretrained(model_name,subfolder='unet').to(devi
 # unet is for train 
 unet.train();
 unet.to(dtype)
+accelerator.wait_for_everyone()
+
+
 
 
 from diffusers.schedulers import DDPMScheduler  
@@ -268,11 +319,15 @@ from diffusers.utils import load_image, make_image_grid
 
 
 import time
-
+accelerator.wait_for_everyone()
+print('Start training')
 for epoch in range(num_epoch):
     save_pretrained_dir = f"/scratch/jt35560/Training_models/{model_name}/{epoch}"
-    os.makedirs(save_pretrained_dir,exist_ok=True)
+    if accelerator.is_local_main_process:
+        os.makedirs(save_pretrained_dir,exist_ok=True)
+    accelerator.wait_for_everyone()
     progress = tqdm(data_loader)
+    
     for step,batch in enumerate(progress,start=1):
         with accelerator.accumulate(unet):
             original_sizes = batch['original_sizes']
@@ -330,7 +385,7 @@ for epoch in range(num_epoch):
             lr_scheduler.step()
             optimizer.zero_grad()
             
-            wandb.log({"loss":loss.item()}) 
+            accelerator.log({"loss":loss.item()}) 
             progress.set_description(f"Epoch: {epoch};loss: {loss.item()}")
         
     if accelerator.is_main_process:
@@ -366,8 +421,10 @@ for epoch in range(num_epoch):
                 ]
             })
         image = make_image_grid(images,rows=4,cols=4)
-        wandb.log({"validation_grid":wandb.Image(image)})
-        image.save(f"{save_pretrained_dir}/{epoch}_{step}.png")        
+        accelerator.log({"validation_grid":wandb.Image(image)})
+        if accelerator.is_local_main_process:
+            image.save(f"{save_pretrained_dir}/{epoch}_{step}.png")        
+        accelerator.wait_for_everyone() 
         del pipeline, generator
         
         torch.cuda.empty_cache()
@@ -380,17 +437,18 @@ accelerator.wait_for_everyone()
 accelerator.end_training()
 
 
-vae = AutoencoderKL.from_pretrained(
-            model_name,
-            subfolder="vae",
-            torch_dtype=torch.float32,
-        ).to(device)
-pipeline = StableDiffusionXLPipeline.from_pretrained(
-    model_name,
-    vae=vae,
-    unet=accelerator.unwrap_model(unet),
-    torch_dtype=torch.float32,
-)
+if accelerator.is_main_process:
+    vae = AutoencoderKL.from_pretrained(
+                model_name,
+                subfolder="vae",
+                torch_dtype=torch.float32,
+            ).to(device)
+    pipeline = StableDiffusionXLPipeline.from_pretrained(
+        model_name,
+        vae=vae,
+        unet=accelerator.unwrap_model(unet),
+        torch_dtype=torch.float32,
+    )
 
 pipeline.push_to_hub(model_name)
         
