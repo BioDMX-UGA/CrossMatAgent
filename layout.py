@@ -21,6 +21,7 @@ layout = {
   'legend':{
     'font_family':'Times New Roman',
     'font_size':40,
+    'font_color':'#000000',
     'orientation':'h',
     'bgcolor':'#FFFFFF',
     'bordercolor':'#FFFFFF',
@@ -36,7 +37,7 @@ layout = {
     colorbar = dict(
       title = dict(
           text = '<b>Generation',
-          font = dict(size= 40),
+          font = dict(size= 40,color = '#000000'),
           side = 'right',
       ),
       # tickmode = 'linear',
@@ -46,7 +47,8 @@ layout = {
       # dtick = 0.05,
       tickfont = dict(
           family='Times New Roman',
-          size = 40
+          size = 40,
+          color='#000000'
       ),
       tickprefix='<b>',
       ticksuffix='</b>',
@@ -59,17 +61,18 @@ layout = {
   #   'colorscale':[[0,color['jianbian'][0]],[0.5,color['jianbian'][1]],[1,color['jianbian'][2]]]
   # },
   'font_family':'Times New Roman',
+  'font_color':'#000000',
   'plot_bgcolor':'#FFFFFF',
   'width':1200,
   'height':1000,
-  "title": {"text": None,'font_family':'Times New Roman','font_size':40,'xanchor':None}, 
+  "title": {"text": None,'font_family':'Times New Roman','font_size':40,'xanchor':None,'font_color':'#000000'}, 
   "xaxis": {
     "title": {"text": "Compression Ratio",'font_size':50,'font_family':'Times New Roman',}, 
     "zeroline": True,
     'linecolor':'#666666',
     'linewidth':2,
     'showline':True,
-    'tickfont':{'size':40},
+    'tickfont':{'size':40,'color':'#000000'},
     'ticklen':10,
     'tickwidth':2,
     'tickcolor':'#333333',
@@ -86,12 +89,12 @@ layout = {
   }, 
   
   "yaxis": {
-    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman',}, 
+    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman','font_color':'#000000'}, 
     "zeroline": True,
     'linecolor':'#666666',
     'linewidth':2,
     'showline':True,
-    'tickfont':{'size':40},
+    'tickfont':{'size':40,'color':'#000000'},
     'ticklen':10,
     'tickwidth':2,
     'tickcolor':'#333333',
@@ -104,15 +107,15 @@ layout = {
     
   },
   'yaxis2':{
-    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman','font_color':'#991f17'}, 
+    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman','font_color':'#000000'}, 
     "zeroline": True,
-    'linecolor':'#991f17',
+    'linecolor':'#000000',
     'linewidth':2,
     'showline':True,
-    'tickfont':{'size':40,'color':'#991f17'},
+    'tickfont':{'size':40,'color':'#000000'},
     'ticklen':10,
     'tickwidth':2,
-    'tickcolor':'#991f17',
+    'tickcolor':'#000000',
     'ticks':'inside',
     'side':'right',
     'anchor':'y2',
@@ -122,15 +125,15 @@ layout = {
 
   },
   'xaxis2':{
-    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman','font_color':'#0072bd'}, 
+    "title": {"text": "Poisson's Ratio",'font_size':50,'font_family':'Times New Roman','font_color':'#000000'}, 
     "zeroline": True,
-    'linecolor':'#0072bd',
+    'linecolor':'#000000',
     'linewidth':2,
     'showline':True,
-    'tickfont':{'size':40,'color':'#0072bd'},
+    'tickfont':{'size':40,'color':'#000000'},
     'ticklen':10,
     'tickwidth':2,
-    'tickcolor':'#0072bd',
+    'tickcolor':'#000000',
     'ticks':'inside',
     'side':'top',
     'anchor':'x2',

@@ -1,3 +1,5 @@
+# this program is used to generate the stl files from the images
+# This provides the function to get the shapes from the image
 import numpy as np
 import cadquery as cq
 from shapely.geometry import LineString
@@ -9,7 +11,7 @@ from torchvision import transforms
 def detect_largest(image):
     pass
 
-def get_shapes(image:np.ndarray): 
+def get_shapes(image:np.ndarray,margin=10): 
     '''
     Get the shapes from the image
     def get_shapes(image):
@@ -25,7 +27,7 @@ def get_shapes(image:np.ndarray):
     img = 255-image
     # build the frame
     size = image.shape
-    margin = 10
+    # margin = 10
     frame = np.ones((size[0]+2*margin,size[1]+2*margin), dtype=np.uint8)*255
     frame[margin:-margin,margin:-margin] = img
     img = frame
@@ -87,8 +89,25 @@ def build_models(margin,size,shapes):
             # print(pts)
     return rectangle
 
+from torchvision.transforms import v2 as transforms
+    
+
+def model_building(image,thickness=50,margin=10,centercrop_size = 500):
+    '''Take input image as PIL Image'''
+    centercrop = transforms.CenterCrop(centercrop_size)
+    image = centercrop(image)
+    image = image.convert('L')
+    image = np.array(image)
+    size, contours, margin, shapes = get_shapes(image,margin)
+    # print(size)
+    length = thickness
+    size.append(length)
+    model = build_models(margin,size,contours)
+    return model
 
 
+
+__all__ = ['get_shapes','build_models','model_building']
 if __name__ == "__main__":
     import psycopg2
     from pathlib import Path
